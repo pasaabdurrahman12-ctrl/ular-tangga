@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ular Tangga Peluang — Edisi Antariksa</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(99, 102, 241, 0.22), transparent 38%),
+        radial-gradient(circle at 85% 15%, rgba(236, 72, 153, 0.16), transparent 40%),
+        radial-gradient(circle at 50% 85%, rgba(14, 165, 233, 0.18), transparent 45%),
+        #050816;
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      padding: 20px;
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+    }
+    #starfield {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .container {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 1fr 400px;
+      gap: 20px;
+      max-width: 1100px;
+      width: 100%;
+    }
+    @media (max-width: 860px) {
+      .container { grid-template-columns: 1fr; }
+    }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.85);
+      padding: 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      box-shadow: 0 0 35px rgba(79, 70, 229, 0.16);
+      backdrop-filter: blur(4px);
+    }
+    .cell {
+      aspect-ratio: 1 / 1;
+      background: rgba(30, 41, 59, 0.85);
+      border-radius: 10px;
+      padding: 6px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 0.84rem;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    .cell.start {
+      background: linear-gradient(135deg, #1d4ed8, #312e81);
+      border-color: #60a5fa;
+    }
+    .cell.finish {
+      background: linear-gradient(135deg, #047857, #0f766e);
+      border-color: #34d399;
+    }
+    .cell.booster {
+      border: 2px solid #38bdf8;
+      box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.22);
+    }
+    .cell.blackhole {
+      border: 2px solid #f43f5e;
+      box-shadow: inset 0 0 12px rgba(244, 63, 94, 0.24);
+    }
+    .num { font-weight: 700; opacity: 0.92; }
+    .special { font-size: 0.7rem; line-height: 1.15; color: #e2e8f0; }
+    .tokens {
+      display: flex;
+      gap: 4px;
+      position: absolute;
+      bottom: 5px;
+      right: 5px;
+    }
+    .token {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      font-size: 0.7rem;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      color: #090d16;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.5);
+    }
+    .p1 { background: #facc15; }
+    .p2 { background: #22d3ee; }
+
+    .panel {
+      background: rgba(15, 23, 42, 0.88);
+      padding: 16px;
+      border-radius: 16px;
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      backdrop-filter: blur(4px);
+    }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #090d16;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      border: 1px solid #1e293b;
+    }
+    .question-box {
+      background: #090d16;
+      padding: 14px;
+      border-radius: 10px;
+      border-left: 4px solid #818cf8;
+    }
+    .options {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .explanation-box {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #131b2e;
+      border: 1px solid #475569;
+      font-size: 0.84rem;
+      line-height: 1.45;
+    }
+    .explanation-box.correct { border-color: #34d399; }
+    .explanation-box.wrong { border-color: #fb7185; }
+    .badge-ok { color: #34d399; font-weight: 700; }
+    .badge-err { color: #fb7185; font-weight: 700; }
+
+    button {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      text-align: left;
+      transition: 0.15s;
+    }
+    button:hover:not(:disabled) { background: #334155; }
+    button:disabled { opacity: 0.48; cursor: not-allowed; }
+    button.correct-opt { background: #065f46; border-color: #34d399; opacity: 1; }
+    button.wrong-opt { background: #881337; border-color: #fb7185; opacity: 1; }
+    .btn-primary {
+      background: #4f46e5;
+      border-color: #6366f1;
+      text-align: center;
+    }
+    .btn-primary:hover:not(:disabled) { background: #4338ca; }
+    .btn-dice {
+      background: #dc2626;
+      border-color: #ef4444;
+      text-align: center;
+    }
+    .btn-dice:hover:not(:disabled) { background: #b91c1c; }
+    .btn-next {
+      background: #334155;
+      border-color: #475569;
+      text-align: center;
+    }
+    .btn-next:hover:not(:disabled) { background: #475569; }
+    .btn-sound {
+      background: #0f172a;
+      border-color: #475569;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .btn-sound.muted {
+      background: #3f1d28;
+      border-color: #fb7185;
+      color: #fecdd3;
+    }
+
+    /* Dadu 3D Merah */
+    .dice-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      background: #090d16;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .scene {
+      width: 66px;
+      height: 66px;
+      perspective: 260px;
+    }
+    .cube {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .face {
+      position: absolute;
+      width: 66px;
+      height: 66px;
+      border-radius: 12px;
+      background: linear-gradient(145deg, #ef4444, #991b1b);
+      border: 2px solid #fca5a5;
+      box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.25), 0 0 14px rgba(239, 68, 68, 0.45);
+      display: grid;
+      place-items: center;
+      font-size: 1.5rem;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+      backface-visibility: hidden;
+    }
+    .face-1 { transform: rotateY(0deg) translateZ(33px); }
+    .face-2 { transform: rotateX(90deg) translateZ(33px); }
+    .face-3 { transform: rotateY(90deg) translateZ(33px); }
+    .face-4 { transform: rotateY(-90deg) translateZ(33px); }
+    .face-5 { transform: rotateX(-90deg) translateZ(33px); }
+    .face-6 { transform: rotateY(180deg) translateZ(33px); }
+
+    .log {
+      background: #090d16;
+      padding: 10px;
+      border-radius: 10px;
+      height: 120px;
+      overflow-y: auto;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: #cbd5e1;
+      border: 1px solid #1e293b;
+    }
+    .controls-top {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    select {
+      background: #090d16;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="starfield"></canvas>
+
+  <div class="container">
+    <div id="board" class="board"></div>
+
+    <div class="panel">
+      <div class="controls-top">
+        <select id="modeSelect" onchange="resetGame()">
+          <option value="2">2 Astronot</option>
+          <option value="1">1 Astronot</option>
+        </select>
+        <button id="btnSound" class="btn-sound" onclick="toggleMute()">🔊 Suara Aktif</button>
+        <button class="btn-primary" onclick="resetGame()" style="flex:1;">Misi Ulang</button>
+      </div>
+
+      <div class="status-bar">
+        <div>Giliran: <strong id="turnLabel">Astronot 1</strong></div>
+        <div id="posLabel">A1: 1 | A2: 1</div>
+      </div>
+
+      <div class="question-box">
+        <div style="font-size:0.76rem; color:#a5b4fc; letter-spacing:0.04em; margin-bottom:4px;">
+          TRANSMISI SOAL PELUANG
+        </div>
+        <div id="questionText">Klik "Ambil Soal" untuk memulai giliran.</div>
+        <div id="optionsBox" class="options"></div>
+        <div id="explanationBox" class="explanation-box"></div>
+      </div>
+
+      <div class="dice-stage">
+        <div class="scene">
+          <div id="diceCube" class="cube">
+            <div class="face face-1">1</div>
+            <div class="face face-2">2</div>
+            <div class="face face-3">3</div>
+            <div class="face face-4">4</div>
+            <div class="face face-5">5</div>
+            <div class="face face-6">6</div>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:0.76rem; color:#fca5a5;">DADU 3D MERAH</div>
+          <div id="diceResult" style="font-size:1.05rem; font-weight:800; margin-top:2px;">Siap dilempar</div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="btnSoal" class="btn-primary" style="flex:1;" onclick="loadQuestion()">Ambil Soal</button>
+        <button id="btnDadu" class="btn-dice" style="flex:1;" onclick="rollDice()" disabled>Lempar Dadu</button>
+        <button id="btnLanjut" class="btn-next" style="flex:1;" onclick="nextTurn()" disabled>Lanjut Giliran</button>
+      </div>
+
+      <div class="log" id="logBox"></div>
+    </div>
+  </div>
+
+  <script>
+    const TOTAL_CELLS = 30;
+    const boosters = { 3: 11, 8: 19, 14: 26 };
+    const blackholes = { 16: 6, 22: 12, 29: 18 };
+
+    const faceRotations = {
+      1: { x: 0, y: 0 },
+      2: { x: -90, y: 0 },
+      3: { x: 0, y: -90 },
+      4: { x: 0, y: 90 },
+      5: { x: 90, y: 0 },
+      6: { x: 0, y: 180 }
+    };
+
+    const bankSoal = [
+      {
+        q: "Satu dadu dilempar sekali. Berapa peluang muncul mata dadu bilangan prima?",
+        opts: ["1/6", "1/3", "1/2", "2/3"],
+        ans: 2,
+        exp: "Ruang sampel n(S) = 6 ({1,2,3,4,5,6}). Bilangan prima pada dadu adalah {2,3,5} sehingga n(A) = 3. Jadi P(A) = 3/6 = 1/2."
+      },
+      {
+        q: "Dua koin dilempar bersamaan. Berapa peluang muncul keduanya angka (AA)?",
+        opts: ["1/4", "1/2", "3/4", "1/8"],
+        ans: 0,
+        exp: "Ruang sampel dua koin n(S) = 2^2 = 4 ({AA, AG, GA, GG}). Kejadian muncul (AA) hanya 1 hasil, maka P(AA) = 1/4."
+      },
+      {
+        q: "Dalam kapsul terdapat 4 kristal merah dan 6 kristal biru. Peluang terambil kristal merah adalah...",
+        opts: ["2/5", "3/5", "1/4", "4/6"],
+        ans: 0,
+        exp: "Total kristal n(S) = 4 + 6 = 10. Banyak kristal merah n(M) = 4, sehingga P(M) = 4/10 = 2/5."
+      },
+      {
+        q: "Satu kartu diambil acak dari 1 set kartu bridge (52 kartu). Peluang terambil kartu As adalah...",
+        opts: ["1/52", "1/13", "4/13", "1/4"],
+        ans: 1,
+        exp: "Dalam 1 set kartu bridge terdapat 4 kartu As dari n(S) = 52 kartu. Peluangnya 4/52 = 1/13."
+      },
+      {
+        q: "Satu dadu dilempar sekali. Peluang muncul mata dadu lebih dari 4 adalah...",
+        opts: ["1/6", "1/3", "1/2", "2/3"],
+        ans: 1,
+        exp: "Mata dadu lebih dari 4 adalah {5, 6}, berarti n(A) = 2 dari n(S) = 6. Peluangnya 2/6 = 1/3."
+      },
+      {
+        q: "Tiga koin dilempar bersamaan. Banyak anggota ruang sampel n(S) adalah...",
+        opts: ["3", "6", "8", "9"],
+        ans: 2,
+        exp: "Setiap koin memiliki 2 kemungkinan hasil, sehingga untuk 3 koin berlaku n(S) = 2^3 = 8."
+      },
+      {
+        q: "Peluang suatu kejadian mustahil adalah...",
+        opts: ["0", "1/2", "1", "-1"],
+        ans: 0,
+        exp: "Kejadian mustahil tidak mungkin terjadi (banyak anggota kejadian = 0), sehingga nilai peluangnya selalu 0."
+      },
+      {
+        q: "Jika peluang badai matahari hari ini 0,35, maka peluang tidak terjadi badai adalah...",
+        opts: ["0,15", "0,55", "0,65", "0,75"],
+        ans: 2,
+        exp: "Jumlah peluang suatu kejadian dan komplemennya sama dengan 1. Jadi P(tidak badai) = 1 - 0,35 = 0,65."
+      }
+    ];
+
+    // Web Audio API: efek suara dadu, jawaban benar/salah, booster orbit, dan lubang hitam
+    let audioCtx = null;
+    let isMuted = false;
+
+    function getAudioContext() {
+      if (isMuted) return null;
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, delay = 0, type = "triangle", gainPeak = 0.12) {
+      if (isMuted) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function playSweep(startFreq, endFreq, duration, delay = 0, type = "sine", gainPeak = 0.13) {
+      if (isMuted) return;
+      const ctx = getAudioContext();
+      if (!ctx) return;
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(startFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.03);
+    }
+
+    function playDiceRollSound() {
+      if (isMuted) return;
+      const ticks = [0, 0.09, 0.19, 0.30, 0.43, 0.58];
+      ticks.forEach((t, i) => {
+        const pitch = 210 + ((i * 47) % 140);
+        playTone(pitch, 0.055, t, "square", 0.06);
+      });
+      playTone(523.25, 0.14, 0.78, "sine", 0.12);
+      playTone(659.25, 0.18, 0.86, "sine", 0.12);
+    }
+
+    function playCorrectSound() {
+      if (isMuted) return;
+      playTone(523.25, 0.12, 0, "triangle", 0.13);
+      playTone(659.25, 0.12, 0.10, "triangle", 0.13);
+      playTone(783.99, 0.22, 0.20, "triangle", 0.15);
+    }
+
+    function playWrongSound() {
+      if (isMuted) return;
+      playTone(311.13, 0.16, 0, "sawtooth", 0.08);
+      playTone(233.08, 0.26, 0.15, "sawtooth", 0.09);
+    }
+
+    function playBoosterSound() {
+      if (isMuted) return;
+      playSweep(280, 960, 0.38, 0, "sine", 0.14);
+      playTone(1046.5, 0.18, 0.30, "triangle", 0.12);
+    }
+
+    function playBlackholeSound() {
+      if (isMuted) return;
+      playSweep(520, 95, 0.45, 0, "sawtooth", 0.09);
+      playTone(110, 0.25, 0.25, "sine", 0.12);
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      const btn = document.getElementById("btnSound");
+      if (isMuted) {
+        btn.textContent = "🔇 Suara Bisukan";
+        btn.classList.add("muted");
+      } else {
+        btn.textContent = "🔊 Suara Aktif";
+        btn.classList.remove("muted");
+        getAudioContext();
+        playTone(587.33, 0.1, 0, "sine", 0.09);
+      }
+    }
+
+    // Latar belakang bintang antariksa animasi
+    const starCanvas = document.getElementById("starfield");
+    const starCtx = starCanvas.getContext("2d");
+    let stars = [];
+
+    function initStars() {
+      starCanvas.width = window.innerWidth;
+      starCanvas.height = window.innerHeight;
+      const count = Math.min(180, Math.floor((starCanvas.width * starCanvas.height) / 7500));
+      stars = Array.from({ length: count }, () => ({
+        x: Math.random() * starCanvas.width,
+        y: Math.random() * starCanvas.height,
+        r: Math.random() * 1.8 + 0.4,
+        vy: Math.random() * 0.25 + 0.05,
+        phase: Math.random() * Math.PI * 2,
+        speed: Math.random() * 0.03 + 0.015
+      }));
+    }
+
+    function animateStars() {
+      starCtx.clearRect(0, 0, starCanvas.width, starCanvas.height);
+      for (const s of stars) {
+        s.y += s.vy;
+        s.phase += s.speed;
+        if (s.y > starCanvas.height) {
+          s.y = -2;
+          s.x = Math.random() * starCanvas.width;
+        }
+        const alpha = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(s.phase));
+        starCtx.beginPath();
+        starCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        starCtx.fillStyle = `rgba(226, 232, 240, ${alpha.toFixed(2)})`;
+        starCtx.fill();
+      }
+      requestAnimationFrame(animateStars);
+    }
+
+    window.addEventListener("resize", initStars);
+    initStars();
+    animateStars();
+
+    let positions = [1, 1];
+    let currentPlayer = 0;
+    let playerCount = 2;
+    let canRoll = false;
+    let answeredThisTurn = false;
+    let activeQuestion = null;
+    let gameOver = false;
+    let spinCycles = 1;
+
+    function log(msg) {
+      const box = document.getElementById("logBox");
+      box.innerHTML = `<div>• ${msg}</div>` + box.innerHTML;
+    }
+
+    function getZigZagOrder() {
+      const rows = [];
+      let num = 1;
+      for (let r = 0; r < 5; r++) {
+        const row = [];
+        for (let c = 0; c < 6; c++) {
+          row.push(num++);
+        }
+        if (r % 2 === 1) row.reverse();
+        rows.push(row);
+      }
+      return rows.reverse().flat();
+    }
+
+    function renderBoard() {
+      const board = document.getElementById("board");
+      board.innerHTML = "";
+      const order = getZigZagOrder();
+
+      order.forEach((n) => {
+        const div = document.createElement("div");
+        div.className = "cell";
+        if (n === 1) div.classList.add("start");
+        if (n === TOTAL_CELLS) div.classList.add("finish");
+        if (boosters[n]) div.classList.add("booster");
+        if (blackholes[n]) div.classList.add("blackhole");
+
+        let tag = "";
+        if (n === 1) tag = "🚀 START";
+        else if (n === TOTAL_CELLS) tag = "🪐 ORBIT";
+        else if (boosters[n]) tag = `⚡→${boosters[n]}`;
+        else if (blackholes[n]) tag = `🕳️→${blackholes[n]}`;
+
+        div.innerHTML = `<span class="num">${n}</span><span class="special">${tag}</span>`;
+
+        const tokens = document.createElement("div");
+        tokens.className = "tokens";
+        if (positions[0] === n) {
+          tokens.innerHTML += `<span class="token p1">1</span>`;
+        }
+        if (playerCount === 2 && positions[1] === n) {
+          tokens.innerHTML += `<span class="token p2">2</span>`;
+        }
+        div.appendChild(tokens);
+        board.appendChild(div);
+      });
+
+      document.getElementById("turnLabel").textContent = `Astronot ${currentPlayer + 1}`;
+      document.getElementById("posLabel").textContent =
+        playerCount === 2
+          ? `A1: ${positions[0]} | A2: ${positions[1]}`
+          : `A1: ${positions[0]} / ${TOTAL_CELLS}`;
+    }
+
+    function setDiceVisual(value, animateSpin = true) {
+      const cube = document.getElementById("diceCube");
+      const base = faceRotations[value] || faceRotations[1];
+      const extra = animateSpin ? spinCycles * 360 : 0;
+      if (animateSpin) spinCycles += 1;
+      cube.style.transform = `rotateX(${base.x + extra}deg) rotateY(${base.y + extra}deg)`;
+    }
+
+    function loadQuestion() {
+      getAudioContext();
+      if (gameOver || answeredThisTurn) return;
+      activeQuestion = bankSoal[Math.floor(Math.random() * bankSoal.length)];
+      document.getElementById("questionText").textContent = activeQuestion.q;
+
+      const expBox = document.getElementById("explanationBox");
+      expBox.style.display = "none";
+      expBox.className = "explanation-box";
+      expBox.innerHTML = "";
+
+      const optBox = document.getElementById("optionsBox");
+      optBox.innerHTML = "";
+
+      activeQuestion.opts.forEach((opt, idx) => {
+        const btn = document.createElement("button");
+        btn.textContent = `${String.fromCharCode(65 + idx)}. ${opt}`;
+        btn.onclick = () => checkAnswer(idx);
+        optBox.appendChild(btn);
+      });
+
+      document.getElementById("btnSoal").disabled = true;
+      document.getElementById("btnLanjut").disabled = true;
+    }
+
+    function checkAnswer(chosenIdx) {
+      answeredThisTurn = true;
+      const buttons = document.querySelectorAll("#optionsBox button");
+      buttons.forEach((b, idx) => {
+        b.disabled = true;
+        if (idx === activeQuestion.ans) b.classList.add("correct-opt");
+        else if (idx === chosenIdx) b.classList.add("wrong-opt");
+      });
+
+      const expBox = document.getElementById("explanationBox");
+      const isCorrect = chosenIdx === activeQuestion.ans;
+      const kunciHuruf = String.fromCharCode(65 + activeQuestion.ans);
+      const kunciTeks = activeQuestion.opts[activeQuestion.ans];
+
+      expBox.style.display = "block";
+      document.getElementById("btnLanjut").disabled = false;
+
+      if (isCorrect) {
+        playCorrectSound();
+        canRoll = true;
+        document.getElementById("btnDadu").disabled = false;
+        expBox.classList.add("correct");
+        expBox.innerHTML = `
+          <div><span class="badge-ok">✓ Jawaban Benar!</span> Lempar dadu 3D merah, lalu klik "Lanjut Giliran".</div>
+          <div style="margin-top:6px;"><strong>Pembahasan:</strong> ${activeQuestion.exp}</div>
+        `;
+        log(`Astronot ${currentPlayer + 1} menjawab BENAR! Kesempatan lempar dadu terbuka.`);
+      } else {
+        playWrongSound();
+        canRoll = false;
+        expBox.classList.add("wrong");
+        expBox.innerHTML = `
+          <div><span class="badge-err">✕ Jawaban Kurang Tepat.</span> Jawaban benar: <strong>${kunciHuruf}. ${kunciTeks}</strong>.</div>
+          <div style="margin-top:6px;"><strong>Pembahasan:</strong> ${activeQuestion.exp}</div>
+          <div style="margin-top:6px; color:#94a3b8; font-size:0.78rem;">Baca pembahasan dulu, lalu klik "Lanjut Giliran".</div>
+        `;
+        log(`Astronot ${currentPlayer + 1} menjawab SALAH. Klik "Lanjut Giliran" setelah membaca pembahasan.`);
+      }
+    }
+
+    function rollDice() {
+      if (!canRoll || gameOver) return;
+      const dice = Math.floor(Math.random() * 6) + 1;
+      document.getElementById("btnDadu").disabled = true;
+      document.getElementById("btnLanjut").disabled = true;
+      canRoll = false;
+
+      playDiceRollSound();
+      document.getElementById("diceResult").textContent = "Memutar dadu 3D...";
+      setDiceVisual(dice, true);
+
+      setTimeout(() => {
+        document.getElementById("diceResult").textContent = `Angka Dadu: ${dice}`;
+
+        let target = positions[currentPlayer] + dice;
+        if (target > TOTAL_CELLS) {
+          log(`Dadu ${dice}: melebihi sektor ${TOTAL_CELLS}, bertahan di sektor ${positions[currentPlayer]}.`);
+          target = positions[currentPlayer];
+        } else {
+          log(`Astronot ${currentPlayer + 1} melaju ${dice} ke sektor ${target}.`);
+          if (boosters[target]) {
+            playBoosterSound();
+            log(`⚡ Booster Orbit aktif! Melesat dari ${target} ke ${boosters[target]}!`);
+            target = boosters[target];
+          } else if (blackholes[target]) {
+            playBlackholeSound();
+            log(`🕳️ Lubang Hitam menarik dari ${target} ke ${blackholes[target]}!`);
+            target = blackholes[target];
+          }
+        }
+
+        positions[currentPlayer] = target;
+        renderBoard();
+
+        if (positions[currentPlayer] === TOTAL_CELLS) {
+          gameOver = true;
+          document.getElementById("btnLanjut").disabled = true;
+          log(`🛸 Astronot ${currentPlayer + 1} mencapai ORBIT tujuan dan memenangkan misi!`);
+          document.getElementById("questionText").textContent = `Selamat! Astronot ${currentPlayer + 1} berhasil menyelesaikan misi antariksa!`;
+          document.getElementById("optionsBox").innerHTML = "";
+          return;
+        }
+
+        document.getElementById("btnLanjut").disabled = false;
+      }, 860);
+    }
+
+    function nextTurn() {
+      if (gameOver) return;
+      if (playerCount === 2) {
+        currentPlayer = currentPlayer === 0 ? 1 : 0;
+      }
+      canRoll = false;
+      answeredThisTurn = false;
+      activeQuestion = null;
+      document.getElementById("diceResult").textContent = "Siap dilempar";
+      document.getElementById("questionText").textContent = 'Klik "Ambil Soal" untuk menjawab soal peluang.';
+      document.getElementById("optionsBox").innerHTML = "";
+      const expBox = document.getElementById("explanationBox");
+      expBox.style.display = "none";
+      expBox.innerHTML = "";
+      document.getElementById("btnSoal").disabled = false;
+      document.getElementById("btnDadu").disabled = true;
+      document.getElementById("btnLanjut").disabled = true;
+      renderBoard();
+    }
+
+    function resetGame() {
+      playerCount = parseInt(document.getElementById("modeSelect").value, 10);
+      positions = [1, 1];
+      currentPlayer = 0;
+      canRoll = false;
+      answeredThisTurn = false;
+      activeQuestion = null;
+      gameOver = false;
+      spinCycles = 1;
+      setDiceVisual(1, false);
+      document.getElementById("logBox").innerHTML = "";
+      document.getElementById("diceResult").textContent = "Siap dilempar";
+      document.getElementById("questionText").textContent = 'Klik "Ambil Soal" untuk memulai giliran.';
+      document.getElementById("optionsBox").innerHTML = "";
+      const expBox = document.getElementById("explanationBox");
+      expBox.style.display = "none";
+      expBox.innerHTML = "";
+      document.getElementById("btnSoal").disabled = false;
+      document.getElementById("btnDadu").disabled = true;
+      document.getElementById("btnLanjut").disabled = true;
+      log("Misi antariksa dimulai. Jawab soal peluang dengan benar untuk melempar dadu 3D merah!");
+      renderBoard();
+    }
+
+    resetGame();
+  </script>
+</body>
+</html>
